@@ -54,26 +54,6 @@ jobs:
       - run: ./gradlew testDebugUnitTest
       - run: ./gradlew lintDebug
 
-  maestro:
-    name: Vivero Maestro
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: apps/maestro-desktop
-    steps:
-      - uses: actions/checkout@v7.0.0
-      - uses: actions/setup-node@v6.4.0
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: apps/maestro-desktop/package-lock.json
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run build
-      - run: npm audit --omit=dev --audit-level=high
-
   backend:
     name: Backend y reglas
     runs-on: ubuntu-latest

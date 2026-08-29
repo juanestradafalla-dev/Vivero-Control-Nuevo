@@ -1,6 +1,6 @@
 # Vivero Control Nuevo
 
-Sistema de inventario por línea compuesto por Vivero Campo (Android), Vivero Maestro (Electron/React para Windows) y un backend transaccional en Firebase. Este repositorio es independiente y no reutiliza código del proyecto anterior `Vivero-Control`.
+Sistema de inventario por línea compuesto por Vivero Campo (Android), un backend transaccional en Firebase y [Vivero Maestro Web](https://github.com/Almacen-del/maestro-web) como interfaz administrativa vigente. El antiguo cliente Electron para Windows queda conservado únicamente como histórico y fuera del CI activo.
 
 ## Estado: ETAPA 27B — autorización OAuth limitada para Google Drive
 

@@ -289,7 +289,7 @@ export async function createInventoryReportDriveGatewayFromEnvironment(
   try {
     const selection = await readGoogleDriveConnectionConfiguration(firestore);
     const provider = createDriveOAuthProviderFromEnvironment();
-    const client = await createAuthorizedDriveClient(provider);
+    const client = await createAuthorizedDriveClient(provider, selection.clientKind);
     const onInvalidGrant = async (): Promise<void> => {
       await firestore.collection("configuracionesIntegraciones").doc("googleDriveInventario")
         .set(markConnectionRequiresReconnectData(), {merge: true});

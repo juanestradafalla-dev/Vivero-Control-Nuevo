@@ -21,6 +21,8 @@ const environmentNames = [
   "GOOGLE_CLOUD_PROJECT",
   "GOOGLE_DRIVE_INVENTORY_PRIMARY_EMAIL",
   "GOOGLE_DRIVE_OAUTH_CLIENT_ID",
+  "GOOGLE_DRIVE_OAUTH_WEB_CLIENT_ID",
+  "GOOGLE_DRIVE_OAUTH_WEB_REDIRECT_URI",
   "GOOGLE_DRIVE_OAUTH_MODE",
   "GOOGLE_DRIVE_OAUTH_REFRESH_TOKEN_SECRET",
   "GOOGLE_DRIVE_OAUTH_WRITER_SERVICE_ACCOUNT",
@@ -98,6 +100,15 @@ describe("frontera OAuth de Google Drive", () => {
       mode: "oauth-user",
       primaryEmail: "cuenta-prueba@example.invalid"
     });
+    process.env.GOOGLE_DRIVE_OAUTH_WEB_CLIENT_ID = "web-ficticio.apps.googleusercontent.com";
+    process.env.GOOGLE_DRIVE_OAUTH_WEB_REDIRECT_URI = "https://maestro-web.example.invalid/";
+    expect(driveOAuthRuntimeConfigurationFromEnvironment()).toMatchObject({
+      webClientId: "web-ficticio.apps.googleusercontent.com",
+      webRedirectUri: "https://maestro-web.example.invalid/"
+    });
+    delete process.env.GOOGLE_DRIVE_OAUTH_WEB_REDIRECT_URI;
+    expect(() => driveOAuthRuntimeConfigurationFromEnvironment()).toThrow(DriveOAuthConfigurationError);
+    process.env.GOOGLE_DRIVE_OAUTH_WEB_REDIRECT_URI = "https://maestro-web.example.invalid/";
 
     delete process.env.GOOGLE_DRIVE_REPORT_SERVICE_ACCOUNT;
     expect(() => driveOAuthServiceAccountsFromEnvironment())
@@ -140,5 +151,38 @@ describe("frontera OAuth de Google Drive", () => {
       ...complete,
       alcanceConcedido: "https://www.googleapis.com/auth/drive"
     })).toThrow(expect.objectContaining({code: "INVALID_ARGUMENT"}));
+  });
+
+  it("acepta solo el retorno web HTTPS configurado y usa su cliente OAuth", () => {
+    process.env.GOOGLE_DRIVE_OAUTH_WEB_REDIRECT_URI = "https://maestro-web.example.invalid/";
+    const start = {
+      tipoSeleccion: "PLANTILLA",
+      uriRedireccion: process.env.GOOGLE_DRIVE_OAUTH_WEB_REDIRECT_URI,
+      desafioCodigo: "a".repeat(43),
+      claveIdempotencia: "oauth-web-prueba-123456"
+    };
+    expect(parseStartGoogleDriveOAuthRequest(start)).toEqual(start);
+    expect(() => parseStartGoogleDriveOAuthRequest({
+      ...start,
+      uriRedireccion: "https://otro.example.invalid/"
+    })).toThrow(expect.objectContaining({code: "INVALID_ARGUMENT"}));
+
+    const configuration = {
+      projectId: "demo-prueba",
+      mode: "oauth-user" as const,
+      clientId: "desktop-ficticio.apps.googleusercontent.com",
+      webClientId: "web-ficticio.apps.googleusercontent.com",
+      webRedirectUri: start.uriRedireccion,
+      primaryEmail: "cuenta-prueba@example.invalid",
+      refreshTokenSecret: "oauth-token-ficticio"
+    };
+    const url = new URL(buildGoogleDriveAuthorizationUrl(configuration, {
+      redirectUri: start.uriRedireccion,
+      codeChallenge: start.desafioCodigo,
+      state: `00000000-0000-4000-8000-000000000000.${"b".repeat(43)}.${"c".repeat(43)}`,
+      selectionKind: "PLANTILLA"
+    }));
+    expect(url.searchParams.get("client_id")).toBe(configuration.webClientId);
+    expect(url.searchParams.get("redirect_uri")).toBe(start.uriRedireccion);
   });
 });

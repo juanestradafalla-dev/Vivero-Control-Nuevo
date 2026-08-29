@@ -953,13 +953,26 @@ function isLoopbackOAuthRedirect(value: unknown): value is string {
   }
 }
 
+function isAllowedOAuthRedirect(value: unknown): value is string {
+  if (isLoopbackOAuthRedirect(value)) return true;
+  const configured = process.env.GOOGLE_DRIVE_OAUTH_WEB_REDIRECT_URI?.trim();
+  if (!configured || value !== configured) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.username === "" && url.password === "" &&
+      url.search === "" && url.hash === "";
+  } catch {
+    return false;
+  }
+}
+
 export function parseStartGoogleDriveOAuthRequest(value: unknown): StartGoogleDriveOAuthRequest {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw domainErrors.invalidArgument();
   const record = value as Record<string, unknown>;
   if (
     Object.keys(record).some((field) => !startGoogleDriveOAuthFields.has(field)) ||
     !["PLANTILLA", "CARPETA_SALIDA"].includes(record.tipoSeleccion as string) ||
-    !isLoopbackOAuthRedirect(record.uriRedireccion) ||
+    !isAllowedOAuthRedirect(record.uriRedireccion) ||
     typeof record.desafioCodigo !== "string" || !/^[A-Za-z0-9_-]{43}$/u.test(record.desafioCodigo) ||
     typeof record.claveIdempotencia !== "string" || !idempotencyPattern.test(record.claveIdempotencia)
   ) throw domainErrors.invalidArgument();
@@ -982,7 +995,7 @@ export function parseCompleteGoogleDriveOAuthRequest(value: unknown): CompleteGo
     record.codigoAutorizacion.length > 2048 ||
     typeof record.verificadorCodigo !== "string" ||
     !/^[A-Za-z0-9._~-]{43,128}$/u.test(record.verificadorCodigo) ||
-    !isLoopbackOAuthRedirect(record.uriRedireccion) ||
+    !isAllowedOAuthRedirect(record.uriRedireccion) ||
     !Array.isArray(ids) || ids.length !== 1 || typeof ids[0] !== "string" ||
     ids[0].length < 1 || ids[0].length > 240 ||
     record.alcanceConcedido !== "https://www.googleapis.com/auth/drive.file"

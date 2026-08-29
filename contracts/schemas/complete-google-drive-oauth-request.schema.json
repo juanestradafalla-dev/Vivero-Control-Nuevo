@@ -11,7 +11,10 @@
     "verificadorCodigo": {"type": "string", "pattern": "^[A-Za-z0-9._~-]{43,128}$"},
     "uriRedireccion": {
       "type": "string",
-      "pattern": "^http://127\\.0\\.0\\.1:[0-9]{4,5}/$"
+      "oneOf": [
+        {"pattern": "^http://127\\.0\\.0\\.1:[0-9]{4,5}/$"},
+        {"pattern": "^https://[A-Za-z0-9.-]+/$"}
+      ]
     },
     "idsSeleccionados": {
       "type": "array",

@@ -2,7 +2,7 @@
 
 ## Decisión y alcance
 
-La integración usa Authorization Code con PKCE S256 para una aplicación Desktop. Electron crea un listener efímero en `127.0.0.1`, abre el navegador predeterminado y nunca muestra OAuth dentro de una `WebView`. Google Picker solicita acceso explícito a una plantilla o a una carpeta y devuelve un único ID por intento. El único alcance permitido es:
+La integración usa Authorization Code con PKCE S256. Vivero Maestro Web retorna únicamente al origen HTTPS configurado; el flujo histórico Desktop conserva su listener efímero en `127.0.0.1`. Google Picker solicita acceso explícito a una plantilla o a una carpeta y devuelve un único ID por intento. El único alcance permitido es:
 
 ```text
 https://www.googleapis.com/auth/drive.file
@@ -95,6 +95,8 @@ APP_ENV=production
 GOOGLE_DRIVE_INVENTORY_MODE=oauth-user
 GOOGLE_DRIVE_OAUTH_MODE=oauth-user
 GOOGLE_DRIVE_OAUTH_CLIENT_ID=<CLIENT_ID_DESKTOP>
+GOOGLE_DRIVE_OAUTH_WEB_CLIENT_ID=<CLIENT_ID_WEB>
+GOOGLE_DRIVE_OAUTH_WEB_REDIRECT_URI=https://<DOMINIO_WEB>/
 GOOGLE_DRIVE_INVENTORY_PRIMARY_EMAIL=<CUENTA_PRINCIPAL>
 GOOGLE_DRIVE_OAUTH_REFRESH_TOKEN_SECRET=<NOMBRE_SECRETO>
 GOOGLE_DRIVE_OAUTH_WRITER_SERVICE_ACCOUNT=<SA_OAUTH_WRITER_EMAIL>

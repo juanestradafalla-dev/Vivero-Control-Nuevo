@@ -27,6 +27,7 @@ import {DomainError, domainErrors} from "./errors.js";
 
 export const DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 export const OAUTH_CALLBACK_PATH = "/";
+export type GoogleDriveOAuthClientKind = "DESKTOP" | "WEB";
 
 const GOOGLE_SHEET_MIME = "application/vnd.google-apps.spreadsheet";
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -70,12 +71,15 @@ interface ConnectionDocument {
   readonly tokenDisponible?: boolean;
   readonly version?: number;
   readonly actualizadoEn?: Timestamp;
+  readonly clienteOAuth?: GoogleDriveOAuthClientKind;
 }
 
 export interface DriveOAuthRuntimeConfiguration {
   readonly projectId: string;
   readonly mode: "fake" | "oauth-user";
   readonly clientId: string;
+  readonly webClientId?: string;
+  readonly webRedirectUri?: string;
   readonly primaryEmail: string;
   readonly refreshTokenSecret: string;
 }
@@ -99,6 +103,7 @@ export interface DriveOAuthExchangeResult {
   readonly accountEmail: string;
   readonly selectedFileId: string;
   readonly selectedFileName: string;
+  readonly clientKind: GoogleDriveOAuthClientKind;
 }
 
 export interface DriveOAuthProvider {
@@ -111,7 +116,7 @@ export interface DriveOAuthProvider {
   exchangeAndValidate(input: DriveOAuthExchangeInput): Promise<DriveOAuthExchangeResult>;
   storeRefreshToken(refreshToken: string): Promise<void>;
   readRefreshToken(): Promise<string>;
-  revokeRefreshToken(refreshToken: string): Promise<void>;
+  revokeRefreshToken(refreshToken: string, clientKind?: GoogleDriveOAuthClientKind): Promise<void>;
   expectedAccountEmail(): string;
 }
 
@@ -194,6 +199,8 @@ export function driveOAuthRuntimeConfigurationFromEnvironment(): DriveOAuthRunti
       projectId: configuredProjectId() ?? "demo-vivero-control",
       mode: "fake",
       clientId: "oauth-client-ficticio.apps.googleusercontent.com",
+      webClientId: "oauth-web-client-ficticio.apps.googleusercontent.com",
+      webRedirectUri: "https://maestro-web.example.invalid/oauth/google-drive/callback",
       primaryEmail: "cuenta-prueba@example.invalid",
       refreshTokenSecret: "refresh-token-ficticio"
     };
@@ -201,6 +208,8 @@ export function driveOAuthRuntimeConfigurationFromEnvironment(): DriveOAuthRunti
 
   const projectId = configuredProjectId();
   const clientId = process.env.GOOGLE_DRIVE_OAUTH_CLIENT_ID?.trim();
+  const webClientId = process.env.GOOGLE_DRIVE_OAUTH_WEB_CLIENT_ID?.trim();
+  const webRedirectUri = process.env.GOOGLE_DRIVE_OAUTH_WEB_REDIRECT_URI?.trim();
   const primaryEmail = process.env.GOOGLE_DRIVE_INVENTORY_PRIMARY_EMAIL?.trim();
   const refreshTokenSecret = process.env.GOOGLE_DRIVE_OAUTH_REFRESH_TOKEN_SECRET?.trim();
   driveOAuthServiceAccountsFromEnvironment();
@@ -209,6 +218,8 @@ export function driveOAuthRuntimeConfigurationFromEnvironment(): DriveOAuthRunti
     process.env.APP_ENV !== "production" ||
     process.env.GOOGLE_DRIVE_OAUTH_MODE !== "oauth-user" ||
     !clientId?.endsWith(".apps.googleusercontent.com") ||
+    ((webClientId !== undefined || webRedirectUri !== undefined) &&
+      (!webClientId?.endsWith(".apps.googleusercontent.com") || !webRedirectUri?.startsWith("https://"))) ||
     !primaryEmail || !primaryEmail.includes("@") ||
     !refreshTokenSecret || !/^[A-Za-z0-9_-]{1,255}$/u.test(refreshTokenSecret)
   ) {
@@ -218,9 +229,32 @@ export function driveOAuthRuntimeConfigurationFromEnvironment(): DriveOAuthRunti
     projectId,
     mode: "oauth-user",
     clientId,
+    webClientId,
+    webRedirectUri,
     primaryEmail: normalizeEmail(primaryEmail),
     refreshTokenSecret
   };
+}
+
+export function oauthClientForRedirect(
+  configuration: DriveOAuthRuntimeConfiguration,
+  redirectUri: string
+): {readonly kind: GoogleDriveOAuthClientKind; readonly clientId: string} {
+  if (configuration.webRedirectUri && redirectUri === configuration.webRedirectUri && configuration.webClientId) {
+    return {kind: "WEB", clientId: configuration.webClientId};
+  }
+  return {kind: "DESKTOP", clientId: configuration.clientId};
+}
+
+function oauthClientIdForKind(
+  configuration: DriveOAuthRuntimeConfiguration,
+  kind: GoogleDriveOAuthClientKind
+): string {
+  if (kind === "WEB") {
+    if (!configuration.webClientId) throw new DriveOAuthConfigurationError();
+    return configuration.webClientId;
+  }
+  return configuration.clientId;
 }
 
 function selectedMimeType(kind: GoogleDriveSelectionKind): string {
@@ -237,7 +271,7 @@ export function buildGoogleDriveAuthorizationUrl(
   }
 ): string {
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
-  url.searchParams.set("client_id", configuration.clientId);
+  url.searchParams.set("client_id", oauthClientForRedirect(configuration, input.redirectUri).clientId);
   url.searchParams.set("scope", DRIVE_FILE_SCOPE);
   url.searchParams.set("redirect_uri", input.redirectUri);
   url.searchParams.set("response_type", "code");
@@ -289,12 +323,15 @@ export class GoogleDriveOAuthProvider implements DriveOAuthProvider {
 
   async exchangeAndValidate(input: DriveOAuthExchangeInput): Promise<DriveOAuthExchangeResult> {
     if (input.grantedScope !== DRIVE_FILE_SCOPE) throw domainErrors.driveOAuthScopeInvalid();
-    const client = new OAuth2Client(this.configuration.clientId, undefined, input.redirectUri);
+    const oauthClient = oauthClientForRedirect(this.configuration, input.redirectUri);
+    const client = new OAuth2Client(oauthClient.clientId, undefined, input.redirectUri);
     try {
       const response = await client.getToken({code: input.code, codeVerifier: input.codeVerifier});
       const scopes = new Set((response.tokens.scope ?? "").split(/\s+/u).filter(Boolean));
       if (scopes.size !== 1 || !scopes.has(DRIVE_FILE_SCOPE)) {
-        if (response.tokens.refresh_token) await this.revokeRefreshToken(response.tokens.refresh_token);
+        if (response.tokens.refresh_token) {
+          await this.revokeRefreshToken(response.tokens.refresh_token, oauthClient.kind);
+        }
         throw domainErrors.driveOAuthScopeInvalid();
       }
       if (!response.tokens.refresh_token) throw new DriveOAuthInvalidGrantError();
@@ -322,14 +359,15 @@ export class GoogleDriveOAuthProvider implements DriveOAuthProvider {
         selected.data.trashed === true ||
         (!isTemplate && !isWritableFolder)
       ) {
-        await this.revokeRefreshToken(response.tokens.refresh_token);
+        await this.revokeRefreshToken(response.tokens.refresh_token, oauthClient.kind);
         throw domainErrors.driveOAuthSelectionInvalid();
       }
       return {
         refreshToken: response.tokens.refresh_token,
         accountEmail,
         selectedFileId: selectedId,
-        selectedFileName: selectedName
+        selectedFileName: selectedName,
+        clientKind: oauthClient.kind
       };
     } catch (error) {
       if (error instanceof DomainError || error instanceof DriveOAuthInvalidGrantError) throw error;
@@ -355,8 +393,8 @@ export class GoogleDriveOAuthProvider implements DriveOAuthProvider {
     return token;
   }
 
-  async revokeRefreshToken(refreshToken: string): Promise<void> {
-    const client = new OAuth2Client(this.configuration.clientId);
+  async revokeRefreshToken(refreshToken: string, clientKind: GoogleDriveOAuthClientKind = "DESKTOP"): Promise<void> {
+    const client = new OAuth2Client(oauthClientIdForKind(this.configuration, clientKind));
     try {
       await client.revokeToken(refreshToken);
     } catch (error) {
@@ -396,7 +434,10 @@ export class FakeDriveOAuthProvider implements DriveOAuthProvider {
       accountEmail: this.expectedAccountEmail(),
       selectedFileId: input.selectedFileId,
       selectedFileName: input.selectionKind === "PLANTILLA"
-        ? "INVENTARIO PRUEBA.xlsx" : "INVENTARIOS PRUEBA"
+        ? "INVENTARIO PRUEBA.xlsx" : "INVENTARIOS PRUEBA",
+      clientKind: oauthClientForRedirect(
+        driveOAuthRuntimeConfigurationFromEnvironment(), input.redirectUri
+      ).kind
     };
   }
 
@@ -410,7 +451,7 @@ export class FakeDriveOAuthProvider implements DriveOAuthProvider {
     return FakeDriveOAuthProvider.refreshToken || "refresh-token-ficticio-no-real";
   }
 
-  async revokeRefreshToken(_refreshToken: string): Promise<void> {
+  async revokeRefreshToken(_refreshToken: string, _clientKind?: GoogleDriveOAuthClientKind): Promise<void> {
     FakeDriveOAuthProvider.refreshToken = "";
   }
 }
@@ -589,7 +630,7 @@ export class CompleteGoogleDriveOAuthService {
         grantedScope: request.alcanceConcedido
       });
       if (normalizeEmail(exchanged.accountEmail) !== normalizeEmail(this.provider.expectedAccountEmail())) {
-        await this.provider.revokeRefreshToken(exchanged.refreshToken).catch(() => undefined);
+        await this.provider.revokeRefreshToken(exchanged.refreshToken, exchanged.clientKind).catch(() => undefined);
         throw domainErrors.driveOAuthAccountMismatch();
       }
       await this.provider.storeRefreshToken(exchanged.refreshToken);
@@ -616,7 +657,8 @@ export class CompleteGoogleDriveOAuthService {
         throw domainErrors.driveOAuthStateInvalid();
       }
       const current = (configurationSnapshot.data() ?? {}) as ConnectionDocument;
-      const resetPreviousSelection = current.estado === "REVOCADO" || current.estado === "REQUIERE_RECONEXION";
+      const resetPreviousSelection = current.estado === "REVOCADO" || current.estado === "REQUIERE_RECONEXION" ||
+        (current.clienteOAuth ?? "DESKTOP") !== exchanged.clientKind;
       const nextTemplateId = selectionKind.kind === "PLANTILLA"
         ? exchanged.selectedFileId : resetPreviousSelection ? undefined : current.plantillaId;
       const nextTemplateName = selectionKind.kind === "PLANTILLA"
@@ -645,7 +687,8 @@ export class CompleteGoogleDriveOAuthService {
         plantillaId: nextTemplateId ?? FieldValue.delete(),
         plantillaNombre: nextTemplateName ?? FieldValue.delete(),
         carpetaId: nextFolderId ?? FieldValue.delete(),
-        carpetaNombre: nextFolderName ?? FieldValue.delete()
+        carpetaNombre: nextFolderName ?? FieldValue.delete(),
+        clienteOAuth: exchanged.clientKind
       }, {merge: true});
       transaction.update(sessionRef, {
         estado: "COMPLETADA",
@@ -730,7 +773,7 @@ export class RevokeGoogleDriveOAuthService {
     let refreshToken: string;
     try {
       refreshToken = await this.provider.readRefreshToken();
-      await this.provider.revokeRefreshToken(refreshToken);
+      await this.provider.revokeRefreshToken(refreshToken, current.clienteOAuth ?? "DESKTOP");
     } catch (error) {
       if (error instanceof DriveOAuthInvalidGrantError) {
         // Un grant ya invÃ¡lido equivale a una revocaciÃ³n efectiva.
@@ -797,20 +840,31 @@ export class RevokeGoogleDriveOAuthService {
 
 export async function readGoogleDriveConnectionConfiguration(
   firestore: Firestore
-): Promise<{readonly templateFileId: string; readonly folderId: string}> {
+): Promise<{
+  readonly templateFileId: string;
+  readonly folderId: string;
+  readonly clientKind: GoogleDriveOAuthClientKind;
+}> {
   const snapshot = await firestore.collection("configuracionesIntegraciones").doc(CONFIGURATION_DOCUMENT).get();
   const configuration = snapshot.data() as ConnectionDocument | undefined;
   if (
     !snapshot.exists || configuration?.estado !== "LISTO" || configuration.tokenDisponible !== true ||
     typeof configuration.plantillaId !== "string" || typeof configuration.carpetaId !== "string"
   ) throw new DriveOAuthConfigurationError();
-  return {templateFileId: configuration.plantillaId, folderId: configuration.carpetaId};
+  return {
+    templateFileId: configuration.plantillaId,
+    folderId: configuration.carpetaId,
+    clientKind: configuration.clienteOAuth ?? "DESKTOP"
+  };
 }
 
-export async function createAuthorizedDriveClient(provider: DriveOAuthProvider) {
+export async function createAuthorizedDriveClient(
+  provider: DriveOAuthProvider,
+  clientKind: GoogleDriveOAuthClientKind = "DESKTOP"
+) {
   const configuration = driveOAuthRuntimeConfigurationFromEnvironment();
   const refreshToken = await provider.readRefreshToken();
-  const client = new OAuth2Client(configuration.clientId);
+  const client = new OAuth2Client(oauthClientIdForKind(configuration, clientKind));
   client.setCredentials({refresh_token: refreshToken});
   return drive({version: "v3", auth: client});
 }

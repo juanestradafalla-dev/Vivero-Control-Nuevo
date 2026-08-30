@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vivero-control.local/contracts/schemas/list-manageable-lots-result.schema.json",
+  "title": "Resultado listarLotesAdministrables",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["lotes"],
+  "properties": {"lotes": {"type": "array", "items": {"$ref": "production-lot-summary.schema.json"}}}
+}

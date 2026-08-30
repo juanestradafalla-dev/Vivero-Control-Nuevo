@@ -94,6 +94,11 @@ export type ControlledErrorCode =
   | "CATALOG_LOCATION_HAS_ACTIVE_LINES"
   | "CATALOG_LINE_OCCUPIED"
   | "CATALOG_NO_CHANGE"
+  | "LOT_NOT_FOUND"
+  | "LOT_STALE_VERSION"
+  | "LOT_NOT_ACTIVE"
+  | "LOT_LINE_ALREADY_ASSIGNED"
+  | "LOT_LINE_LIMIT_EXCEEDED"
   | "INVENTORY_INITIAL_LINE_INACTIVE"
   | "INVENTORY_INITIAL_STALE_VERSION"
   | "INVENTORY_ALREADY_EXISTS"
@@ -688,6 +693,55 @@ export interface UpdateCatalogLineRequest {
 export interface CatalogLineResult extends CatalogLineSummary {
   readonly operacion: "LINEA_CREADA" | "LINEA_ACTUALIZADA";
   readonly actualizadaEn: string;
+}
+
+export type ProductionLotState = "ACTIVO" | "FINALIZADO";
+
+export interface ProductionLotInventorySummary extends InventoryValues {
+  readonly lineasConInventario: number;
+  readonly lineasSinInventario: number;
+}
+
+export interface ProductionLotSummary {
+  readonly loteId: string;
+  readonly nombreVisible: string;
+  readonly fechaSiembra: string;
+  readonly especie: string | null;
+  readonly variedad: string | null;
+  readonly estado: ProductionLotState;
+  readonly version: number;
+  readonly lineaIds: readonly string[];
+  readonly inventario: ProductionLotInventorySummary;
+  readonly creadoPorUsuarioId: string;
+  readonly creadoEn: string;
+  readonly actualizadoEn: string;
+}
+
+export interface ListManageableLotsResult {
+  readonly lotes: readonly ProductionLotSummary[];
+}
+
+export interface CreateProductionLotRequest {
+  readonly nombreVisible: string;
+  readonly fechaSiembra: string;
+  readonly especie: string | null;
+  readonly variedad: string | null;
+  readonly claveIdempotencia: string;
+}
+
+export interface CreateProductionLotResult extends ProductionLotSummary {
+  readonly operacion: "LOTE_CREADO";
+}
+
+export interface UpdateProductionLotLinesRequest {
+  readonly loteId: string;
+  readonly versionEsperada: number;
+  readonly lineaIds: readonly string[];
+  readonly claveIdempotencia: string;
+}
+
+export interface UpdateProductionLotLinesResult extends ProductionLotSummary {
+  readonly operacion: "LINEAS_LOTE_ACTUALIZADAS";
 }
 
 export interface RegisterInitialInventoryRequest {

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vivero-control.local/contracts/schemas/update-production-lot-lines-request.schema.json",
+  "title": "Solicitud actualizarLineasLote",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["loteId", "versionEsperada", "lineaIds", "claveIdempotencia"],
+  "properties": {
+    "loteId": {"$ref": "comun.schema.json#/$defs/idRutaSegura"},
+    "versionEsperada": {"type": "integer", "minimum": 1},
+    "lineaIds": {"type": "array", "maxItems": 200, "uniqueItems": true, "items": {"$ref": "comun.schema.json#/$defs/idRutaSegura"}},
+    "claveIdempotencia": {"$ref": "comun.schema.json#/$defs/claveIdempotencia"}
+  }
+}

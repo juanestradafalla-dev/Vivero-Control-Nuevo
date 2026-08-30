@@ -25,8 +25,29 @@ async function assertInvalid(schemaFilename, exampleFilename) {
 
 test("compila todos los esquemas Draft 2020-12 y resuelve sus referencias", () => {
   assert.equal(registry.entityCount, 125);
-  assert.equal(registry.schemaCount, 126);
+  assert.equal(registry.schemaCount, 131);
   assert.equal(registry.enumCount, 6);
+});
+
+test("modela lotes productivos sin permitir identidad ni asignaciones duplicadas", () => {
+  const createRequest = {
+    nombreVisible: "LOTE PRUEBA JULIO",
+    fechaSiembra: "2026-07-15",
+    especie: "CACAY PRUEBA",
+    variedad: null,
+    claveIdempotencia: "lote-prueba-julio-2026"
+  };
+  assert.equal(validateContract(registry, "create-production-lot-request.schema.json", createRequest).valid, true);
+  assert.equal(validateContract(registry, "create-production-lot-request.schema.json", {
+    ...createRequest,
+    usuarioId: "no-confiable"
+  }).valid, false);
+  assert.equal(validateContract(registry, "update-production-lot-lines-request.schema.json", {
+    loteId: "lote-prueba",
+    versionEsperada: 1,
+    lineaIds: ["linea-1", "linea-1"],
+    claveIdempotencia: "asignacion-prueba-julio-2026"
+  }).valid, false);
 });
 
 test("modela OAuth drive.file y rechaza alcances amplios o tokens en respuestas", async () => {

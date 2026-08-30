@@ -4,6 +4,7 @@ import type {
   ApproveCountRequest,
   CancelDraftJourneyRequest,
   CompleteGoogleDriveOAuthRequest,
+  CreateProductionLotRequest,
   CreateDraftJourneyRequest,
   CloseJourneyRequest,
   CreateCatalogLineRequest,
@@ -32,7 +33,8 @@ import type {
   UpdateUserRoleRequest,
   UpdateUserStatusRequest,
   UpdateDraftJourneyLinesRequest,
-  UpdateDraftJourneyParticipantsRequest
+  UpdateDraftJourneyParticipantsRequest,
+  UpdateProductionLotLinesRequest
 } from "./contracts.js";
 import {domainErrors} from "./errors.js";
 
@@ -119,6 +121,12 @@ const updateCatalogLineFields = new Set([
 const registerInitialInventoryFields = new Set([
   "lineaId", "versionLineaEsperada", "hembras", "machos", "patrones", "referenciaFuente", "claveIdempotencia"
 ]);
+const createProductionLotFields = new Set([
+  "nombreVisible", "fechaSiembra", "especie", "variedad", "claveIdempotencia"
+]);
+const updateProductionLotLinesFields = new Set([
+  "loteId", "versionEsperada", "lineaIds", "claveIdempotencia"
+]);
 const importMigrationFields = new Set(["paquete", "hashEsperado", "confirmacionHash", "claveIdempotencia"]);
 const revertMigrationFields = new Set(["importacionId", "versionEsperada", "motivo", "claveIdempotencia"]);
 const sha256Pattern = /^[a-f0-9]{64}$/;
@@ -198,6 +206,7 @@ export function parseCreateManageableUserRequest(value: unknown): CreateManageab
   };
 }
 export const parseListManageableCatalogRequest = parseListActiveJourneysRequest;
+export const parseListManageableLotsRequest = parseListActiveJourneysRequest;
 export const parseListMigrationImportsRequest = parseListActiveJourneysRequest;
 export const parseListDiscardLinesRequest = parseListActiveJourneysRequest;
 
@@ -262,6 +271,60 @@ export function parseCreateCatalogLocationRequest(value: unknown): CreateCatalog
     ubicacionPadreId: record.ubicacionPadreId as string | null,
     nombreVisible: (record.nombreVisible as string).trim(),
     orden: record.orden as number,
+    claveIdempotencia: record.claveIdempotencia
+  };
+}
+
+function optionalLotText(value: unknown): string | null {
+  if (value === null) return null;
+  if (typeof value !== "string" || value.trim().length === 0 || value.trim().length > 160) {
+    throw domainErrors.invalidArgument();
+  }
+  return value.trim();
+}
+
+function validCalendarDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/u.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+export function parseCreateProductionLotRequest(value: unknown): CreateProductionLotRequest {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw domainErrors.invalidArgument();
+  const record = value as Record<string, unknown>;
+  if (
+    Object.keys(record).length !== createProductionLotFields.size ||
+    Object.keys(record).some((field) => !createProductionLotFields.has(field)) ||
+    !validCatalogText(record.nombreVisible, 200) ||
+    !validCalendarDate(record.fechaSiembra) ||
+    typeof record.claveIdempotencia !== "string" || !idempotencyPattern.test(record.claveIdempotencia)
+  ) throw domainErrors.invalidArgument();
+  return {
+    nombreVisible: (record.nombreVisible as string).trim(),
+    fechaSiembra: record.fechaSiembra,
+    especie: optionalLotText(record.especie),
+    variedad: optionalLotText(record.variedad),
+    claveIdempotencia: record.claveIdempotencia
+  };
+}
+
+export function parseUpdateProductionLotLinesRequest(value: unknown): UpdateProductionLotLinesRequest {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw domainErrors.invalidArgument();
+  const record = value as Record<string, unknown>;
+  if (
+    Object.keys(record).length !== updateProductionLotLinesFields.size ||
+    Object.keys(record).some((field) => !updateProductionLotLinesFields.has(field)) ||
+    typeof record.loteId !== "string" || !safeIdPattern.test(record.loteId) ||
+    !Number.isSafeInteger(record.versionEsperada) || (record.versionEsperada as number) < 1 ||
+    !Array.isArray(record.lineaIds) || record.lineaIds.length > 200 ||
+    record.lineaIds.some((lineId) => typeof lineId !== "string" || !safeIdPattern.test(lineId)) ||
+    new Set(record.lineaIds).size !== record.lineaIds.length ||
+    typeof record.claveIdempotencia !== "string" || !idempotencyPattern.test(record.claveIdempotencia)
+  ) throw domainErrors.invalidArgument();
+  return {
+    loteId: record.loteId,
+    versionEsperada: record.versionEsperada as number,
+    lineaIds: [...record.lineaIds] as string[],
     claveIdempotencia: record.claveIdempotencia
   };
 }

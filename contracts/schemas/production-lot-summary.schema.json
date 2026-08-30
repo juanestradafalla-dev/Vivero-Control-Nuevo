@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vivero-control.local/contracts/schemas/production-lot-summary.schema.json",
+  "title": "Resumen de lote productivo",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["loteId", "nombreVisible", "fechaSiembra", "especie", "variedad", "estado", "version", "lineaIds", "inventario", "creadoPorUsuarioId", "creadoEn", "actualizadoEn"],
+  "properties": {
+    "loteId": {"$ref": "comun.schema.json#/$defs/idGlobal"},
+    "nombreVisible": {"type": "string", "minLength": 1, "maxLength": 200},
+    "fechaSiembra": {"type": "string", "format": "date"},
+    "especie": {"type": ["string", "null"], "maxLength": 160},
+    "variedad": {"type": ["string", "null"], "maxLength": 160},
+    "estado": {"enum": ["ACTIVO", "FINALIZADO"]},
+    "version": {"type": "integer", "minimum": 1},
+    "lineaIds": {"type": "array", "maxItems": 200, "uniqueItems": true, "items": {"$ref": "comun.schema.json#/$defs/idRutaSegura"}},
+    "inventario": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hembras", "machos", "patrones", "total", "lineasConInventario", "lineasSinInventario"],
+      "properties": {
+        "hembras": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"},
+        "machos": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"},
+        "patrones": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"},
+        "total": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"},
+        "lineasConInventario": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"},
+        "lineasSinInventario": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"}
+      }
+    },
+    "creadoPorUsuarioId": {"$ref": "comun.schema.json#/$defs/idGlobal"},
+    "creadoEn": {"$ref": "comun.schema.json#/$defs/timestampServidor"},
+    "actualizadoEn": {"$ref": "comun.schema.json#/$defs/timestampServidor"}
+  }
+}

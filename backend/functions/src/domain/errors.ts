@@ -234,6 +234,17 @@ export const domainErrors = {
     "La línea pertenece a una jornada activa y no puede modificarse."
   ),
   catalogNoChange: () => new DomainError("CATALOG_NO_CHANGE", "No hay cambios para guardar."),
+  lotNotFound: () => new DomainError("LOT_NOT_FOUND", "El lote no existe."),
+  lotStaleVersion: () => new DomainError(
+    "LOT_STALE_VERSION", "El lote cambió. Actualiza la información antes de continuar."
+  ),
+  lotNotActive: () => new DomainError("LOT_NOT_ACTIVE", "Solo un lote activo puede recibir líneas."),
+  lotLineAlreadyAssigned: () => new DomainError(
+    "LOT_LINE_ALREADY_ASSIGNED", "Una línea seleccionada ya pertenece a otro lote activo."
+  ),
+  lotLineLimitExceeded: () => new DomainError(
+    "LOT_LINE_LIMIT_EXCEEDED", "La actualización supera el máximo técnico de 200 líneas."
+  ),
   initialInventoryLineInactive: () => new DomainError(
     "INVENTORY_INITIAL_LINE_INACTIVE", "La línea debe estar activa para registrar su inventario inicial."
   ),

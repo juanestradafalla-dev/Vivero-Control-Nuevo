@@ -52,6 +52,11 @@ import {
 } from "./domain/draftParticipants.js";
 import {ListActiveJourneysService} from "./domain/listActiveJourneys.js";
 import {RegisterInitialInventoryService} from "./domain/initialInventory.js";
+import {
+  CreateProductionLotService,
+  ListManageableLotsService,
+  UpdateProductionLotLinesService
+} from "./domain/productionLots.js";
 import {ValidateMigrationPackageService} from "./domain/migrationPreflight.js";
 import {
   ImportMigrationPackageService,
@@ -74,6 +79,7 @@ import {
   parseCreateCatalogLocationRequest,
   parseCreateDraftJourneyRequest,
   parseCreateManageableUserRequest,
+  parseCreateProductionLotRequest,
   parseGoogleDriveConnectionStatusRequest,
   parseInitiateCountCorrectionRequest,
   parseImportMigrationPackageRequest,
@@ -84,6 +90,7 @@ import {
   parseListManageableJourneysRequest,
   parseListManageableCatalogRequest,
   parseListManageableUsersRequest,
+  parseListManageableLotsRequest,
   parseListMigrationImportsRequest,
   parseReassignCountCorrectionRequest,
   parseRegisterInitialInventoryRequest,
@@ -104,7 +111,8 @@ import {
   parseUpdateCatalogLineRequest,
   parseUpdateCatalogLocationRequest,
   parseUpdateUserRoleRequest,
-  parseUpdateUserStatusRequest
+  parseUpdateUserStatusRequest,
+  parseUpdateProductionLotLinesRequest
 } from "./domain/validation.js";
 import {adminAuth, firestore} from "./firebase.js";
 import {assertRuntimeEnvironment} from "./runtimeEnvironment.js";
@@ -194,6 +202,10 @@ function httpsCodeFor(code: ControlledErrorCode): ConstructorParameters<typeof H
     "INVENTORY_REPORT_COUNT_INCOMPATIBLE",
     "INVENTORY_REPORT_CONFIGURATION_INVALID",
     "INVENTORY_REPORT_NOT_RETRYABLE",
+    "LOT_STALE_VERSION",
+    "LOT_NOT_ACTIVE",
+    "LOT_LINE_ALREADY_ASSIGNED",
+    "LOT_LINE_LIMIT_EXCEEDED",
     "DRIVE_OAUTH_CONFIGURATION_REQUIRED",
     "DRIVE_OAUTH_SESSION_EXPIRED",
     "DRIVE_OAUTH_SESSION_IN_PROGRESS",
@@ -239,7 +251,8 @@ function httpsCodeFor(code: ControlledErrorCode): ConstructorParameters<typeof H
     "CATALOG_LINE_NOT_FOUND",
     "MIGRATION_IMPORT_NOT_FOUND",
     "INVENTORY_REPORT_NOT_FOUND",
-    "JOURNEY_CLOSE_JOB_NOT_FOUND"
+    "JOURNEY_CLOSE_JOB_NOT_FOUND",
+    "LOT_NOT_FOUND"
   ].includes(code)) {
     return "not-found";
   }
@@ -278,6 +291,9 @@ const createCatalogLocationService = new CreateCatalogLocationService(firestore)
 const updateCatalogLocationService = new UpdateCatalogLocationService(firestore);
 const createCatalogLineService = new CreateCatalogLineService(firestore);
 const updateCatalogLineService = new UpdateCatalogLineService(firestore);
+const listManageableLotsService = new ListManageableLotsService(firestore);
+const createProductionLotService = new CreateProductionLotService(firestore);
+const updateProductionLotLinesService = new UpdateProductionLotLinesService(firestore);
 const registerInitialInventoryService = new RegisterInitialInventoryService(firestore);
 const validateMigrationPackageService = new ValidateMigrationPackageService(firestore);
 const importMigrationPackageService = new ImportMigrationPackageService(firestore);
@@ -438,6 +454,47 @@ export const actualizarLinea = onCall({region: "us-central1"}, async (request) =
   } catch (error) {
     if (error instanceof DomainError) throw toHttpsError(error);
     logger.error("Fallo interno en actualizarLinea", {errorName: error instanceof Error ? error.name : "UnknownError"});
+    throw toHttpsError(domainErrors.internal());
+  }
+});
+
+export const listarLotesAdministrables = onCall({region: "us-central1"}, async (request) => {
+  try {
+    assertRuntimeEnvironment();
+    if (!request.auth?.uid) throw domainErrors.unauthenticated();
+    parseListManageableLotsRequest(request.data);
+    return await listManageableLotsService.execute({actorId: request.auth.uid});
+  } catch (error) {
+    if (error instanceof DomainError) throw toHttpsError(error);
+    logger.error("Fallo interno en listarLotesAdministrables", {errorName: error instanceof Error ? error.name : "UnknownError"});
+    throw toHttpsError(domainErrors.internal());
+  }
+});
+
+export const crearLoteProductivo = onCall({region: "us-central1"}, async (request) => {
+  try {
+    assertRuntimeEnvironment();
+    if (!request.auth?.uid) throw domainErrors.unauthenticated();
+    return await createProductionLotService.execute(
+      parseCreateProductionLotRequest(request.data), {actorId: request.auth.uid}
+    );
+  } catch (error) {
+    if (error instanceof DomainError) throw toHttpsError(error);
+    logger.error("Fallo interno en crearLoteProductivo", {errorName: error instanceof Error ? error.name : "UnknownError"});
+    throw toHttpsError(domainErrors.internal());
+  }
+});
+
+export const actualizarLineasLote = onCall({region: "us-central1"}, async (request) => {
+  try {
+    assertRuntimeEnvironment();
+    if (!request.auth?.uid) throw domainErrors.unauthenticated();
+    return await updateProductionLotLinesService.execute(
+      parseUpdateProductionLotLinesRequest(request.data), {actorId: request.auth.uid}
+    );
+  } catch (error) {
+    if (error instanceof DomainError) throw toHttpsError(error);
+    logger.error("Fallo interno en actualizarLineasLote", {errorName: error instanceof Error ? error.name : "UnknownError"});
     throw toHttpsError(domainErrors.internal());
   }
 });

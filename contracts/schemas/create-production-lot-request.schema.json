@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vivero-control.local/contracts/schemas/create-production-lot-request.schema.json",
+  "title": "Solicitud crearLoteProductivo",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["nombreVisible", "fechaSiembra", "especie", "variedad", "claveIdempotencia"],
+  "properties": {
+    "nombreVisible": {"type": "string", "minLength": 1, "maxLength": 200, "pattern": ".*\\S.*"},
+    "fechaSiembra": {"type": "string", "format": "date"},
+    "especie": {"type": ["string", "null"], "maxLength": 160},
+    "variedad": {"type": ["string", "null"], "maxLength": 160},
+    "claveIdempotencia": {"$ref": "comun.schema.json#/$defs/claveIdempotencia"}
+  }
+}

@@ -154,6 +154,14 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    match /lotes/{loteId} {
+      allow read, write: if false;
+    }
+
+    match /asignacionesLineasLote/{lineaId} {
+      allow read, write: if false;
+    }
+
     match /importacionesMigracion/{importacionId} {
       allow read, write: if false;
     }

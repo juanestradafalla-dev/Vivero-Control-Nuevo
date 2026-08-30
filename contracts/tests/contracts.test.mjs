@@ -25,7 +25,7 @@ async function assertInvalid(schemaFilename, exampleFilename) {
 
 test("compila todos los esquemas Draft 2020-12 y resuelve sus referencias", () => {
   assert.equal(registry.entityCount, 125);
-  assert.equal(registry.schemaCount, 131);
+  assert.equal(registry.schemaCount, 133);
   assert.equal(registry.enumCount, 6);
 });
 
@@ -48,6 +48,12 @@ test("modela lotes productivos sin permitir identidad ni asignaciones duplicadas
     lineaIds: ["linea-1", "linea-1"],
     claveIdempotencia: "asignacion-prueba-julio-2026"
   }).valid, false);
+});
+
+test("modela estadísticas administrativas sin identidad del cliente", () => {
+  assert.equal(validateContract(registry, "list-manageable-count-statistics-request.schema.json", {}).valid, true);
+  assert.equal(validateContract(registry, "list-manageable-count-statistics-request.schema.json", {usuarioId: "otro"}).valid, false);
+  assert.equal(validateContract(registry, "list-manageable-count-statistics-result.schema.json", {cantidadConteosVigentes: 1, cantidadConteosHistoricos: 2, hembras: 10, machos: 2, patrones: 1, total: 13, porEstado: [{clave: "APROBADA", nombreVisible: "APROBADA", cantidadConteos: 1, hembras: 10, machos: 2, patrones: 1, total: 13}], porAutor: [], porLote: []}).valid, true);
 });
 
 test("modela OAuth drive.file y rechaza alcances amplios o tokens en respuestas", async () => {

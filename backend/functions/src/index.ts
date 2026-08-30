@@ -34,6 +34,7 @@ import {
   ReturnDiscardService
 } from "./domain/discards.js";
 import {InitiateCountCorrectionService} from "./domain/correctCount.js";
+import {ListManageableCountStatisticsService} from "./domain/countStatistics.js";
 import {
   CompleteGoogleDriveOAuthService,
   driveOAuthServiceAccountsFromEnvironment,
@@ -294,6 +295,7 @@ const updateCatalogLineService = new UpdateCatalogLineService(firestore);
 const listManageableLotsService = new ListManageableLotsService(firestore);
 const createProductionLotService = new CreateProductionLotService(firestore);
 const updateProductionLotLinesService = new UpdateProductionLotLinesService(firestore);
+const listManageableCountStatisticsService = new ListManageableCountStatisticsService(firestore);
 const registerInitialInventoryService = new RegisterInitialInventoryService(firestore);
 const validateMigrationPackageService = new ValidateMigrationPackageService(firestore);
 const importMigrationPackageService = new ImportMigrationPackageService(firestore);
@@ -467,6 +469,19 @@ export const listarLotesAdministrables = onCall({region: "us-central1"}, async (
   } catch (error) {
     if (error instanceof DomainError) throw toHttpsError(error);
     logger.error("Fallo interno en listarLotesAdministrables", {errorName: error instanceof Error ? error.name : "UnknownError"});
+    throw toHttpsError(domainErrors.internal());
+  }
+});
+
+export const listarEstadisticasConteos = onCall({region: "us-central1"}, async (request) => {
+  try {
+    assertRuntimeEnvironment();
+    if (!request.auth?.uid) throw domainErrors.unauthenticated();
+    parseListManageableLotsRequest(request.data);
+    return await listManageableCountStatisticsService.execute({actorId: request.auth.uid});
+  } catch (error) {
+    if (error instanceof DomainError) throw toHttpsError(error);
+    logger.error("Fallo interno en listarEstadisticasConteos", {errorName: error instanceof Error ? error.name : "UnknownError"});
     throw toHttpsError(domainErrors.internal());
   }
 });

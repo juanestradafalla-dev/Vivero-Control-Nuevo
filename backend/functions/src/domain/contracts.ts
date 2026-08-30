@@ -744,6 +744,28 @@ export interface UpdateProductionLotLinesResult extends ProductionLotSummary {
   readonly operacion: "LINEAS_LOTE_ACTUALIZADAS";
 }
 
+export interface CountStatisticsGroup {
+  readonly clave: string;
+  readonly nombreVisible: string;
+  readonly cantidadConteos: number;
+  readonly hembras: number;
+  readonly machos: number;
+  readonly patrones: number;
+  readonly total: number;
+}
+
+export interface ManageableCountStatisticsResult {
+  readonly cantidadConteosVigentes: number;
+  readonly cantidadConteosHistoricos: number;
+  readonly hembras: number;
+  readonly machos: number;
+  readonly patrones: number;
+  readonly total: number;
+  readonly porEstado: readonly CountStatisticsGroup[];
+  readonly porAutor: readonly CountStatisticsGroup[];
+  readonly porLote: readonly CountStatisticsGroup[];
+}
+
 export interface RegisterInitialInventoryRequest {
   readonly lineaId: string;
   readonly versionLineaEsperada: number;

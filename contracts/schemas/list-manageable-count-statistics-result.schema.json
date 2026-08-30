@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vivero-control.local/contracts/schemas/list-manageable-count-statistics-result.schema.json",
+  "title": "Resultado listarEstadisticasConteos",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["cantidadConteosVigentes", "cantidadConteosHistoricos", "hembras", "machos", "patrones", "total", "porEstado", "porAutor", "porLote"],
+  "properties": {
+    "cantidadConteosVigentes": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"},
+    "cantidadConteosHistoricos": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"},
+    "hembras": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"},
+    "machos": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"},
+    "patrones": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"},
+    "total": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"},
+    "porEstado": {"$ref": "#/$defs/grupos"},
+    "porAutor": {"$ref": "#/$defs/grupos"},
+    "porLote": {"$ref": "#/$defs/grupos"}
+  },
+  "$defs": {
+    "grupos": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["clave", "nombreVisible", "cantidadConteos", "hembras", "machos", "patrones", "total"], "properties": {
+      "clave": {"type": "string", "minLength": 1}, "nombreVisible": {"type": "string", "minLength": 1},
+      "cantidadConteos": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"}, "hembras": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"}, "machos": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"}, "patrones": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"}, "total": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"}
+    }}}
+  }
+}

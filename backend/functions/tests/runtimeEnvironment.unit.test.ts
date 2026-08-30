@@ -105,8 +105,8 @@ describe("cobertura de Callables", () => {
     (match) => match[1],
   );
 
-  it("declara exactamente las 45 Callables operativas", () => {
-    expect(CALLABLE_NAMES).toHaveLength(45);
+  it("declara exactamente las 46 Callables operativas", () => {
+    expect(CALLABLE_NAMES).toHaveLength(46);
     expect(exportedCallables).toEqual(CALLABLE_NAMES);
   });
 

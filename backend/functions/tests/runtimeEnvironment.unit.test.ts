@@ -143,4 +143,10 @@ describe("cobertura de Callables", () => {
       /export const procesarInformeInventario = onDocumentWritten\(\{\s+\.\.\.oauthReaderOptions,/u,
     );
   });
+
+  it("no inicializa proveedores OAuth durante el análisis de despliegue", () => {
+    expect(indexSource).not.toContain("const startGoogleDriveOAuthService = new StartGoogleDriveOAuthService");
+    expect(indexSource).not.toContain("const completeGoogleDriveOAuthService = new CompleteGoogleDriveOAuthService");
+    expect(indexSource).not.toContain("const revokeGoogleDriveOAuthService = new RevokeGoogleDriveOAuthService");
+  });
 });

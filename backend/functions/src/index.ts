@@ -305,10 +305,7 @@ const listDiscardLinesService = new ListDiscardLinesService(firestore);
 const registerDiscardService = new RegisterDiscardService(firestore);
 const approveDiscardService = new ApproveDiscardService(firestore);
 const returnDiscardService = new ReturnDiscardService(firestore);
-const startGoogleDriveOAuthService = new StartGoogleDriveOAuthService(firestore);
-const completeGoogleDriveOAuthService = new CompleteGoogleDriveOAuthService(firestore);
 const getGoogleDriveConnectionStatusService = new GetGoogleDriveConnectionStatusService(firestore);
-const revokeGoogleDriveOAuthService = new RevokeGoogleDriveOAuthService(firestore);
 
 const {writer: oauthWriterServiceAccount, report: reportServiceAccount} =
   driveOAuthServiceAccountsFromEnvironment();
@@ -911,7 +908,7 @@ export const iniciarConexionGoogleDrive = onCall(oauthWriterOptions, async (requ
   try {
     assertRuntimeEnvironment();
     if (!request.auth?.uid) throw domainErrors.unauthenticated();
-    return await startGoogleDriveOAuthService.execute(
+    return await new StartGoogleDriveOAuthService(firestore).execute(
       parseStartGoogleDriveOAuthRequest(request.data), {actorId: request.auth.uid}
     );
   } catch (error) {
@@ -927,7 +924,7 @@ export const completarConexionGoogleDrive = onCall(oauthWriterOptions, async (re
   try {
     assertRuntimeEnvironment();
     if (!request.auth?.uid) throw domainErrors.unauthenticated();
-    return await completeGoogleDriveOAuthService.execute(
+    return await new CompleteGoogleDriveOAuthService(firestore).execute(
       parseCompleteGoogleDriveOAuthRequest(request.data), {actorId: request.auth.uid}
     );
   } catch (error) {
@@ -958,7 +955,7 @@ export const revocarConexionGoogleDrive = onCall(oauthReaderOptions, async (requ
   try {
     assertRuntimeEnvironment();
     if (!request.auth?.uid) throw domainErrors.unauthenticated();
-    return await revokeGoogleDriveOAuthService.execute(
+    return await new RevokeGoogleDriveOAuthService(firestore).execute(
       parseRevokeGoogleDriveOAuthRequest(request.data), {actorId: request.auth.uid}
     );
   } catch (error) {

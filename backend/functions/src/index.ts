@@ -308,7 +308,8 @@ const returnDiscardService = new ReturnDiscardService(firestore);
 const getGoogleDriveConnectionStatusService = new GetGoogleDriveConnectionStatusService(firestore);
 
 const {writer: oauthWriterServiceAccount, report: reportServiceAccount} =
-  ["listarLotesAdministrables", "listarEstadisticasConteos", "crearLoteProductivo", "actualizarLineasLote"]
+  ["listarLotesAdministrables", "listarEstadisticasConteos", "crearLoteProductivo", "actualizarLineasLote",
+    "importarPaqueteMigracion", "validarPaqueteMigracion", "listarCatalogoAdministrable"]
     .includes(process.env.FUNCTION_TARGET ?? "")
     ? {}
     : driveOAuthServiceAccountsFromEnvironment();

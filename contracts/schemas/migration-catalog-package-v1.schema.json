@@ -66,6 +66,8 @@
           "hembras": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"},
           "machos": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"},
           "patrones": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"},
+          "plantasMuertasIniciales": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"},
+          "lineaVaciaConfirmada": {"type": "boolean"},
           "referenciaFuente": {"type": "string", "minLength": 3, "maxLength": 500}
         }
       }

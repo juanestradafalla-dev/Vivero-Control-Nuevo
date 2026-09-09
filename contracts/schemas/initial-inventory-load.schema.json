@@ -13,6 +13,8 @@
     "hembras": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"},
     "machos": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"},
     "patrones": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"},
+    "plantasMuertasIniciales": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"},
+    "lineaVaciaConfirmada": {"type": "boolean"},
     "total": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"},
     "versionInventario": {"const": 1},
     "origen": {"enum": ["CARGA_INICIAL_ADMINISTRATIVA", "MIGRACION_CONTROLADA", "CARGA_INICIAL_ADMINISTRATIVA_EMULADOR", "MIGRACION_CONTROLADA_EMULADOR"]},

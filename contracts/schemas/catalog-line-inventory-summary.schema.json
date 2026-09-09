@@ -9,6 +9,7 @@
     "hembras": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"},
     "machos": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"},
     "patrones": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"},
+    "plantasMuertasIniciales": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"},
     "total": {"$ref": "comun.schema.json#/$defs/enteroNoNegativo"},
     "version": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
     "origen": {"type": "string", "minLength": 1, "maxLength": 120},

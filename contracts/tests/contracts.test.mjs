@@ -869,3 +869,14 @@ test("acepta los contratos de importación y reversión controladas", async () =
   await assertValid("resultado-idempotente.schema.json", "etapa-19/idempotent-import-result.json");
   await assertValid("resultado-idempotente.schema.json", "etapa-19/idempotent-revert-result.json");
 });
+
+test("admite muertas iniciales y línea vacía confirmada sin aceptar cantidades inválidas", async () => {
+  const template = JSON.parse(await readFile(new URL("../data/templates/paquete-migracion-catalogo-v1.example.json", root), "utf8"));
+  const inventory = template.inventariosIniciales[0];
+  Object.assign(inventory, {hembras: 0, machos: 0, patrones: 0, plantasMuertasIniciales: 7, lineaVaciaConfirmada: true});
+  assert.equal(validateContract(registry, "migration-catalog-package-v1.schema.json", template).valid, true);
+  for (const value of [-1, 0.5, "7", null, 9007199254740992]) {
+    inventory.plantasMuertasIniciales = value;
+    assert.equal(validateContract(registry, "migration-catalog-package-v1.schema.json", template).valid, false);
+  }
+});

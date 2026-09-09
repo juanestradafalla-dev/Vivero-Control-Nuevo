@@ -641,6 +641,7 @@ export interface CatalogLineInventorySummary extends InventoryValues {
   readonly actorNombreVisible: string;
   readonly actualizadoEn: string;
   readonly referenciaFuenteInicial: string | null;
+  readonly plantasMuertasIniciales?: number;
 }
 
 export interface ListManageableCatalogResult {
@@ -820,6 +821,7 @@ export interface MigrationPackageInitialInventory {
   readonly hembras: number;
   readonly machos: number;
   readonly patrones: number;
+  readonly plantasMuertasIniciales?: number;
   readonly referenciaFuente: string;
   readonly lineaVaciaConfirmada?: boolean;
 }

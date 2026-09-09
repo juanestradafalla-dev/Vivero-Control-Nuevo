@@ -50,6 +50,24 @@ function packageWithInventory(
 const source = "Fuente ficticia trazable";
 
 describe("preflight puro de líneas vacías confirmadas", () => {
+  it("conserva muertas iniciales separadas del total vivo y del hash", () => {
+    const inventory = {lineaClaveExterna: "LINEA-PRUEBA", hembras: 0, machos: 0, patrones: 0,
+      plantasMuertasIniciales: 7, lineaVaciaConfirmada: true, referenciaFuente: source};
+    const result = validateMigrationPackage(packageWithInventory(inventory), current);
+    expect(result.aptoParaImportar).toBe(true);
+    expect(validateMigrationPackage(packageWithInventory({...inventory, plantasMuertasIniciales: 8}), current)
+      .hashPaquete).not.toBe(result.hashPaquete);
+  });
+
+  it.each([-1, 1.5, Number.MAX_SAFE_INTEGER + 1, "2", null])("rechaza muertas inválidas: %s", (value) => {
+    const data = packageWithInventory({lineaClaveExterna: "LINEA-PRUEBA", hembras: 1, machos: 0,
+      patrones: 0, referenciaFuente: source});
+    const result = validateMigrationPackage({...data,
+      inventariosIniciales: [{...data.inventariosIniciales[0], plantasMuertasIniciales: value}]}, current);
+    expect(result.aptoParaImportar).toBe(false);
+    expect(result.erroresBloqueantes.map((issue) => issue.codigo)).toContain("CANTIDAD_INVALIDA");
+  });
+
   it("bloquea el cero no confirmado", () => {
     const result = validateMigrationPackage(packageWithInventory({
       lineaClaveExterna: "LINEA-PRUEBA",

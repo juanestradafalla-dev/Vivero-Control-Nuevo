@@ -428,6 +428,8 @@ export class ImportMigrationPackageService {
           id: lineId, lineaId: lineId, jornadaId: null, jornadaLineaId: null,
           hembras: inventory.hembras, machos: inventory.machos, patrones: inventory.patrones, total,
           versionInventario: 1, origen: MIGRATION_INVENTORY_ORIGIN, conteoAprobadoId: null,
+          ...(inventory.plantasMuertasIniciales === undefined ? {} :
+            {plantasMuertasIniciales: inventory.plantasMuertasIniciales}),
           referenciaFuente: inventory.referenciaFuente, actorUsuarioId: context.actorId,
           lineaVaciaConfirmada: inventory.lineaVaciaConfirmada === true,
           actorNombreVisible: actorName, creadaPorImportacionId: importId, registradaEn: now, inmutable: true

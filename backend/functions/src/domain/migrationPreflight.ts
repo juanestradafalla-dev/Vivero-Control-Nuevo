@@ -348,7 +348,7 @@ function validateInventories(
     }
     const extra = rejectAdditionalFields(state, candidate, new Set([
       "lineaClaveExterna", "hembras", "machos", "patrones", "referenciaFuente",
-      "lineaVaciaConfirmada"
+      "lineaVaciaConfirmada", "plantasMuertasIniciales"
     ]), "INVENTARIO_INICIAL", externalKey);
     if (!validExternalKey(candidate.lineaClaveExterna) || !requiredText(candidate.referenciaFuente, 500) ||
         (candidate.lineaVaciaConfirmada !== undefined &&
@@ -357,7 +357,8 @@ function validateInventories(
         "El inventario inicial tiene campos inválidos.");
       return;
     }
-    const quantities = [candidate.hembras, candidate.machos, candidate.patrones];
+    const quantities = [candidate.hembras, candidate.machos, candidate.patrones,
+      ...(candidate.plantasMuertasIniciales === undefined ? [] : [candidate.plantasMuertasIniciales])];
     if (quantities.some((quantity) => !Number.isSafeInteger(quantity) || (quantity as number) < 0)) {
       issue(state, "ERROR", "CANTIDAD_INVALIDA", "INVENTARIO_INICIAL", externalKey,
         "Las cantidades deben ser enteros no negativos dentro del rango seguro.");
@@ -369,6 +370,8 @@ function validateInventories(
       hembras: candidate.hembras as number,
       machos: candidate.machos as number,
       patrones: candidate.patrones as number,
+      ...(candidate.plantasMuertasIniciales === undefined ? {} :
+        {plantasMuertasIniciales: candidate.plantasMuertasIniciales as number}),
       referenciaFuente: normalizeText(candidate.referenciaFuente),
       ...(candidate.lineaVaciaConfirmada === true ? {lineaVaciaConfirmada: true} : {})
     };

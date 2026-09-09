@@ -51,7 +51,11 @@ interface InventoryDocument {
   readonly actualizadoPorUsuarioId?: string;
   readonly actualizadoEn?: unknown;
 }
-interface InitialLoadDocument { readonly lineaId?: string; readonly referenciaFuente?: string; }
+interface InitialLoadDocument {
+  readonly lineaId?: string;
+  readonly referenciaFuente?: string;
+  readonly plantasMuertasIniciales?: number;
+}
 interface IdempotencyDocument<Result> { readonly payloadHash?: string; readonly resultado?: Result; }
 
 type CatalogOperation =
@@ -153,6 +157,10 @@ function inventorySummary(
   actorName: string
 ): CatalogLineInventorySummary {
   const quantities = [inventory.hembras, inventory.machos, inventory.patrones, inventory.total];
+  if (initialLoad?.plantasMuertasIniciales !== undefined &&
+      (!Number.isSafeInteger(initialLoad.plantasMuertasIniciales) || initialLoad.plantasMuertasIniciales < 0)) {
+    throw domainErrors.internal();
+  }
   if (
     typeof inventory.lineaId !== "string" || !Number.isSafeInteger(inventory.version) ||
     typeof inventory.origen !== "string" || typeof inventory.actualizadoPorUsuarioId !== "string" ||
@@ -168,6 +176,8 @@ function inventorySummary(
     actorUsuarioId: inventory.actualizadoPorUsuarioId,
     actorNombreVisible: actorName,
     actualizadoEn: timestampIso(inventory.actualizadoEn),
+    ...(initialLoad?.plantasMuertasIniciales === undefined ? {} :
+      {plantasMuertasIniciales: initialLoad.plantasMuertasIniciales}),
     referenciaFuenteInicial: typeof initialLoad?.referenciaFuente === "string" ? initialLoad.referenciaFuente : null
   };
 }

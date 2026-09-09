@@ -4,6 +4,8 @@ import {connectFunctionsEmulator, getFunctions, httpsCallable, type Functions} f
 import {getApps as getAdminApps, initializeApp as initializeAdminApp} from "firebase-admin/app";
 import {getAuth as getAdminAuth} from "firebase-admin/auth";
 import {getFirestore} from "firebase-admin/firestore";
+import {ListManageableCatalogService} from "../src/domain/catalog.js";
+import {ImportMigrationPackageService, projectedMigrationImportWrites} from "../src/domain/migrationImport.js";
 import {afterEach, beforeEach, describe, expect, it} from "vitest";
 
 import type {
@@ -191,13 +193,14 @@ describe("importación y reversión controladas mediante emuladores reales", () 
     expect(JSON.stringify(stored)).not.toContain("Planilla controlada");
   });
 
-  it("importa una línea vacía confirmada y conserva la trazabilidad", async () => {
+  it("importa una línea vacía confirmada, conserva muertas sin sumarlas y permite reintento", async () => {
     const admin = await authenticatedClient("administrador@prueba.local", "confirmed-empty-import");
     const base = validPackage("VACIA");
     const packageData: MigrationCatalogPackageV1 = {
       ...base,
       inventariosIniciales: base.inventariosIniciales.map((inventory) => ({
-        ...inventory, hembras: 0, machos: 0, patrones: 0, lineaVaciaConfirmada: true
+        ...inventory, hembras: 0, machos: 0, patrones: 0, lineaVaciaConfirmada: true,
+        plantasMuertasIniciales: 7
       }))
     };
     const result = await importPackage(admin.functions, packageData, "IMPORTAR-MIG19-VACIA");
@@ -205,7 +208,41 @@ describe("importación y reversión controladas mediante emuladores reales", () 
     expect((await database().collection("inventarioOficialLineas").doc(lineId).get()).data())
       .toMatchObject({total: 0, lineaVaciaConfirmada: true});
     expect((await database().collection("cargasInventarioInicial").doc(lineId).get()).data())
-      .toMatchObject({total: 0, lineaVaciaConfirmada: true});
+      .toMatchObject({total: 0, lineaVaciaConfirmada: true, plantasMuertasIniciales: 7});
+    expect(await importPackage(admin.functions, packageData, "IMPORTAR-MIG19-VACIA")).toEqual(result);
+    const catalog = await new ListManageableCatalogService(database()).execute({actorId: admin.auth.currentUser!.uid});
+    expect(catalog.lineas.find((line) => line.lineaId === lineId)?.inventario)
+      .toMatchObject({total: 0, plantasMuertasIniciales: 7});
+    expect((await database().collection("movimientosInventario").where("lineaId", "==", lineId).get()).empty).toBe(true);
+  });
+
+  it("importa 275 líneas en seis bloques seguros y reanuda sin duplicar", async () => {
+    const admin = await authenticatedClient("administrador@prueba.local", "six-block-import");
+    const context = {actorId: admin.auth.currentUser!.uid};
+    let importedLines = 0;
+    for (const [block, count] of [76, 76, 76, 29, 14, 4].entries()) {
+      const base = validPackage(`BLOQUE-${block}`);
+      const data: MigrationCatalogPackageV1 = {...base,
+        lineas: Array.from({length: count}, (_, index) => ({...base.lineas[0]!,
+          claveExterna: `PRUEBA-B${block}-L${index}`, codigo: `L${index}`, orden: index})),
+        inventariosIniciales: Array.from({length: count}, (_, index) => ({...base.inventariosIniciales[0]!,
+          lineaClaveExterna: `PRUEBA-B${block}-L${index}`, plantasMuertasIniciales: 2}))};
+      const hash = deterministicMigrationPackageHash(data);
+      const request = {paquete: data, hashEsperado: hash, confirmacionHash: hash,
+        claveIdempotencia: `PRUEBA-SEIS-BLOQUES-${block}`};
+      expect(projectedMigrationImportWrites(data)).toBeLessThanOrEqual(450);
+      const first = await new ImportMigrationPackageService(database()).execute(request, context);
+      // Simula pérdida de respuesta/reinicio justo después de cada bloque confirmado.
+      const resumed = await new ImportMigrationPackageService(database()).execute(request, context);
+      expect(resumed).toEqual(first);
+      const loads = await database().collection("cargasInventarioInicial")
+        .where("creadaPorImportacionId", "==", first.importacionId).get();
+      expect(loads.size).toBe(count);
+      expect(loads.docs.every((doc) => doc.data().plantasMuertasIniciales === 2 && doc.data().total === 22)).toBe(true);
+      importedLines += first.mapa.lineas.length;
+    }
+    expect(importedLines).toBe(275);
+    expect((await database().collection("importacionesMigracion").get()).size).toBe(6);
   });
 
   it("importa y revierte una línea inactiva sin inventario inicial inexistente", async () => {

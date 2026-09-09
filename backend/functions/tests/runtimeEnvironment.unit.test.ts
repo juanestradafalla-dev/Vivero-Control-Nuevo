@@ -99,6 +99,12 @@ describe("frontera central de ambientes", () => {
 });
 
 describe("cobertura de Callables", () => {
+  it("excluye paquetes privados, configuración local y llaves del despliegue", () => {
+    const config = JSON.parse(readFileSync(resolve("../firebase.json"), "utf8")) as {functions: {ignore: string[]}};
+    for (const pattern of [".private", "Privado", ".env*", "**/*.xlsx", "**/*.jks", "**/*.keystore"]) {
+      expect(config.functions.ignore).toContain(pattern);
+    }
+  });
   const indexSource = readFileSync(resolve("src/index.ts"), "utf8");
   const exportedCallables = Array.from(
     indexSource.matchAll(/export const ([A-Za-z]+) = onCall\(/gu),

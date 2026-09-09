@@ -1,6 +1,7 @@
 {
   "functions": {
     "source": "functions",
+    "ignore": ["node_modules", ".git", ".private", "Privado", ".env*", "**/*.log", "**/*.xlsx", "**/*.jks", "**/*.keystore"],
     "runtime": "nodejs22",
     "predeploy": [
       "npm --prefix \"$RESOURCE_DIR\" run build"

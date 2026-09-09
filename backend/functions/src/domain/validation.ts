@@ -122,7 +122,7 @@ const registerInitialInventoryFields = new Set([
   "lineaId", "versionLineaEsperada", "hembras", "machos", "patrones", "referenciaFuente", "claveIdempotencia"
 ]);
 const createProductionLotFields = new Set([
-  "nombreVisible", "fechaSiembra", "especie", "variedad", "claveIdempotencia"
+  "nombreVisible", "fechaSiembra", "especie", "variedad", "claveIdempotencia", "tipoLote"
 ]);
 const updateProductionLotLinesFields = new Set([
   "loteId", "versionEsperada", "lineaIds", "claveIdempotencia"
@@ -283,24 +283,20 @@ function optionalLotText(value: unknown): string | null {
   return value.trim();
 }
 
-function validCalendarDate(value: unknown): value is string {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/u.test(value)) return false;
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
-}
-
 export function parseCreateProductionLotRequest(value: unknown): CreateProductionLotRequest {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw domainErrors.invalidArgument();
   const record = value as Record<string, unknown>;
   if (
-    Object.keys(record).length !== createProductionLotFields.size ||
+    (Object.keys(record).length !== 5 && Object.keys(record).length !== 6) ||
     Object.keys(record).some((field) => !createProductionLotFields.has(field)) ||
     !validCatalogText(record.nombreVisible, 200) ||
-    !validCalendarDate(record.fechaSiembra) ||
+    (typeof record.fechaSiembra !== "string" || !/^[1-9]\d{3}-(0[1-9]|1[0-2])$/u.test(record.fechaSiembra)) ||
+    (record.tipoLote !== undefined && record.tipoLote !== "SIEMBRA" && record.tipoLote !== "INJERTACION") ||
     typeof record.claveIdempotencia !== "string" || !idempotencyPattern.test(record.claveIdempotencia)
   ) throw domainErrors.invalidArgument();
   return {
-    nombreVisible: (record.nombreVisible as string).trim(),
+    nombreVisible: record.fechaSiembra.slice(5) + "/" + record.fechaSiembra.slice(0, 4),
+    tipoLote: record.tipoLote === "INJERTACION" ? "INJERTACION" : "SIEMBRA",
     fechaSiembra: record.fechaSiembra,
     especie: optionalLotText(record.especie),
     variedad: optionalLotText(record.variedad),

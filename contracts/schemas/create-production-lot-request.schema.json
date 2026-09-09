@@ -7,7 +7,8 @@
   "required": ["nombreVisible", "fechaSiembra", "especie", "variedad", "claveIdempotencia"],
   "properties": {
     "nombreVisible": {"type": "string", "minLength": 1, "maxLength": 200, "pattern": ".*\\S.*"},
-    "fechaSiembra": {"type": "string", "format": "date"},
+    "fechaSiembra": {"type": "string", "pattern": "^[1-9]\\d{3}-(0[1-9]|1[0-2])$"},
+    "tipoLote": {"enum": ["SIEMBRA", "INJERTACION"]},
     "especie": {"type": ["string", "null"], "maxLength": 160},
     "variedad": {"type": ["string", "null"], "maxLength": 160},
     "claveIdempotencia": {"$ref": "comun.schema.json#/$defs/claveIdempotencia"}

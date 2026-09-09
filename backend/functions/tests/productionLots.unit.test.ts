@@ -34,14 +34,52 @@ function fakeFirestore(seed: Record<string, unknown> = {}) {
 
 const actor = {activo: true, roles: ["ADMINISTRADOR"], nombreVisible: "Administrador"};
 const createRequest = {
-  nombreVisible: "Lote Cacay agosto",
-  fechaSiembra: "2026-08-15",
+  nombreVisible: "08/2026",
+  fechaSiembra: "2026-08",
+  tipoLote: "SIEMBRA" as const,
   especie: "Cacay",
   variedad: null,
   claveIdempotencia: "lote-prueba-0001"
 };
 
 describe("lotes productivos", () => {
+  it("rechaza días y meses inválidos y usa la fecha como número de lote", () => {
+    for (const fechaSiembra of ["2026-04-01", "2026-00", "2026-13", "04/2026"]) {
+      expect(() => parseCreateProductionLotRequest({...createRequest, fechaSiembra})).toThrow();
+    }
+    expect(parseCreateProductionLotRequest({...createRequest, nombreVisible: "Nombre ignorado", tipoLote: "INJERTACION", fechaSiembra: "2026-03"}))
+      .toMatchObject({nombreVisible: "03/2026", tipoLote: "INJERTACION", fechaSiembra: "2026-03"});
+    expect(() => parseCreateProductionLotRequest({...createRequest, tipoLote: "OTRO"})).toThrow();
+  });
+
+  it("mantiene siembra e injertación independientes y no modifica inventarios", async () => {
+    const now = Timestamp.now();
+    const lot = {nombreVisible: "03/2026", fechaSiembra: "2026-03", tipoLote: "INJERTACION",
+      especie: null, variedad: null, estado: "ACTIVO", version: 1, lineaIds: [],
+      creadoPorUsuarioId: "admin-001", creadoEn: now, actualizadoEn: now};
+    const db = fakeFirestore({"usuarios/admin-001": actor, "lotes/injerto": lot,
+      "lineas/linea-001": {activa: true},
+      "asignacionesLineasLote/linea-001": {loteId: "siembra", estado: "ACTIVA", version: 1},
+      "inventarioOficialLineas/linea-001": {hembras: 10, machos: 1, patrones: 5, total: 16}});
+    const result = await new UpdateProductionLotLinesService(db.firestore).execute({
+      loteId: "injerto", versionEsperada: 1, lineaIds: ["linea-001"], claveIdempotencia: "injerto-prueba-001"
+    }, {actorId: "admin-001"});
+    expect(result.inventario.total).toBe(16);
+    expect(db.documents.get("asignacionesLineasLote/linea-001")).toMatchObject({loteId: "siembra"});
+    expect(db.documents.get("asignacionesLineasLote/injerto-linea-001")).toMatchObject({loteId: "injerto"});
+    expect(db.writes.some((write) => write.path.startsWith("inventarioOficialLineas/") || write.path.startsWith("movimientosInventario/"))).toBe(false);
+  });
+
+  it("rechaza otro lote con el mismo tipo y mes sin duplicar documentos", async () => {
+    const db = fakeFirestore({"usuarios/admin-001": actor});
+    const service = new CreateProductionLotService(db.firestore);
+    await service.execute(createRequest, {actorId: "admin-001"});
+    await expect(service.execute({...createRequest, claveIdempotencia: "otra-clave-0001"}, {actorId: "admin-001"})).rejects.toMatchObject({code: "INVALID_ARGUMENT"});
+    expect(db.writes.filter((write) => write.path.startsWith("lotes/"))).toHaveLength(1);
+    const graft = await service.execute({...createRequest, tipoLote: "INJERTACION", claveIdempotencia: "injerto-clave-0001"}, {actorId: "admin-001"});
+    expect(graft.tipoLote).toBe("INJERTACION");
+    expect(db.documents.get("lotes/" + graft.loteId)).toMatchObject({tipoLote: "INJERTACION"});
+  });
   it("valida estructura estricta, fecha y líneas sin duplicados", () => {
     expect(parseCreateProductionLotRequest(createRequest)).toEqual(createRequest);
     expect(() => parseCreateProductionLotRequest({...createRequest, fechaSiembra: "15/08/2026"}))

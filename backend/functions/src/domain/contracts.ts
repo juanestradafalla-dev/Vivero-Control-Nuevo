@@ -704,6 +704,7 @@ export interface ProductionLotInventorySummary extends InventoryValues {
 }
 
 export interface ProductionLotSummary {
+  readonly tipoLote?: "SIEMBRA" | "INJERTACION";
   readonly loteId: string;
   readonly nombreVisible: string;
   readonly fechaSiembra: string;
@@ -723,6 +724,7 @@ export interface ListManageableLotsResult {
 }
 
 export interface CreateProductionLotRequest {
+  readonly tipoLote?: "SIEMBRA" | "INJERTACION";
   readonly nombreVisible: string;
   readonly fechaSiembra: string;
   readonly especie: string | null;

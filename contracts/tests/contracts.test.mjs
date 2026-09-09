@@ -32,7 +32,7 @@ test("compila todos los esquemas Draft 2020-12 y resuelve sus referencias", () =
 test("modela lotes productivos sin permitir identidad ni asignaciones duplicadas", () => {
   const createRequest = {
     nombreVisible: "LOTE PRUEBA JULIO",
-    fechaSiembra: "2026-07-15",
+    fechaSiembra: "2026-07",
     especie: "CACAY PRUEBA",
     variedad: null,
     claveIdempotencia: "lote-prueba-julio-2026"

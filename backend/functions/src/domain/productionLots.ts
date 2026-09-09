@@ -1,4 +1,4 @@
-import {createHash, randomUUID} from "node:crypto";
+import {createHash} from "node:crypto";
 
 import {Timestamp, type DocumentSnapshot, type Firestore} from "firebase-admin/firestore";
 
@@ -16,6 +16,7 @@ import {domainErrors} from "./errors.js";
 
 interface UserDocument { readonly activo?: boolean; readonly roles?: unknown; }
 interface LotDocument {
+  readonly tipoLote?: "SIEMBRA" | "INJERTACION";
   readonly nombreVisible?: string;
   readonly fechaSiembra?: string;
   readonly especie?: string | null;
@@ -102,7 +103,8 @@ function summary(id: string, lot: LotDocument, inventories: ReadonlyMap<string, 
   return {
     loteId: id,
     nombreVisible: lot.nombreVisible,
-    fechaSiembra: lot.fechaSiembra,
+    fechaSiembra: lot.fechaSiembra.slice(0, 7),
+    tipoLote: lot.tipoLote ?? "SIEMBRA",
     especie: lot.especie ?? null,
     variedad: lot.variedad ?? null,
     estado: lot.estado as ProductionLotSummary["estado"],
@@ -142,15 +144,16 @@ export class CreateProductionLotService {
   constructor(private readonly firestore: Firestore) {}
 
   async execute(request: CreateProductionLotRequest, context: TrustedOperationContext): Promise<CreateProductionLotResult> {
-    const lotId = randomUUID();
+    const tipoLote = request.tipoLote ?? "SIEMBRA";
+    const lotId = sha256(tipoLote + ":" + request.fechaSiembra);
     const ids = operationIds(context.actorId, "CREAR_LOTE", request.claveIdempotencia, {
-      nombreVisible: request.nombreVisible, fechaSiembra: request.fechaSiembra,
+      nombreVisible: request.nombreVisible, fechaSiembra: request.fechaSiembra, tipoLote,
       especie: request.especie, variedad: request.variedad
     });
     return this.firestore.runTransaction(async (transaction) => {
       const actorRef = this.firestore.collection("usuarios").doc(context.actorId);
       const previousRef = this.firestore.collection("idempotencia").doc(ids.idempotencyId);
-      const [actor, previous] = await transaction.getAll(actorRef, previousRef);
+      const [actor, previous, existingLot] = await transaction.getAll(actorRef, previousRef, this.firestore.collection("lotes").doc(lotId));
       if (!actor || !previous) throw domainErrors.internal();
       assertActiveAdmin(actor);
       if (previous.exists) {
@@ -158,9 +161,10 @@ export class CreateProductionLotService {
         if (stored.payloadHash !== ids.payloadHash || !stored.resultado) throw domainErrors.idempotencyConflict();
         return stored.resultado;
       }
+      if (existingLot?.exists) throw domainErrors.invalidArgument();
       const now = Timestamp.now();
       const lot: LotDocument = {
-        nombreVisible: request.nombreVisible, fechaSiembra: request.fechaSiembra,
+        nombreVisible: request.nombreVisible, fechaSiembra: request.fechaSiembra, tipoLote,
         especie: request.especie, variedad: request.variedad, estado: "ACTIVO", version: 1,
         lineaIds: [], creadoPorUsuarioId: context.actorId, creadoEn: now, actualizadoEn: now
       };
@@ -205,11 +209,12 @@ export class UpdateProductionLotLinesService {
       const currentVersion = version(lot.version);
       if (currentVersion !== request.versionEsperada) throw domainErrors.lotStaleVersion();
       if (lot.estado !== "ACTIVO") throw domainErrors.lotNotActive();
+      const assignmentId = (lineId: string) => lot.tipoLote === "INJERTACION" ? "injerto-" + lineId : lineId;
       const current = lineIds(lot.lineaIds).sort();
       const affected = [...new Set([...current, ...desired])];
       if (affected.length > 400 || current.length > 200 || desired.length > 200) throw domainErrors.lotLineLimitExceeded();
       const lineRefs = desired.map((lineId) => this.firestore.collection("lineas").doc(lineId));
-      const assignmentRefs = affected.map((lineId) => this.firestore.collection("asignacionesLineasLote").doc(lineId));
+      const assignmentRefs = affected.map((lineId) => this.firestore.collection("asignacionesLineasLote").doc(assignmentId(lineId)));
       const inventoryRefs = desired.map((lineId) => this.firestore.collection("inventarioOficialLineas").doc(lineId));
       const snapshots = await transaction.getAll(...lineRefs, ...assignmentRefs, ...inventoryRefs);
       const lineSnapshots = snapshots.slice(0, lineRefs.length);
@@ -231,7 +236,7 @@ export class UpdateProductionLotLinesService {
       const desiredSet = new Set(desired);
       for (const lineId of current) {
         if (!desiredSet.has(lineId)) {
-          transaction.update(this.firestore.collection("asignacionesLineasLote").doc(lineId), {
+          transaction.update(this.firestore.collection("asignacionesLineasLote").doc(assignmentId(lineId)), {
             estado: "INACTIVA", version: version((assignments.get(lineId)?.data() as AssignmentDocument | undefined)?.version) + 1,
             finalizadaEn: now, actualizadaEn: now, actualizadaPorUsuarioId: context.actorId
           });
@@ -241,7 +246,7 @@ export class UpdateProductionLotLinesService {
         const assignment = assignments.get(lineId);
         const data = assignment?.exists ? assignment.data() as AssignmentDocument : undefined;
         if (data?.estado === "ACTIVA" && data.loteId === request.loteId) continue;
-        transaction.set(this.firestore.collection("asignacionesLineasLote").doc(lineId), {
+        transaction.set(this.firestore.collection("asignacionesLineasLote").doc(assignmentId(lineId)), {
           id: lineId, lineaId: lineId, loteId: request.loteId, estado: "ACTIVA",
           version: data?.version === undefined ? 1 : version(data.version) + 1,
           asignadaEn: now, actualizadaEn: now, asignadaPorUsuarioId: context.actorId
